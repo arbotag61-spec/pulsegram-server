@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PulseGram</title>
+<style>
+  :root {
+    --bg: #0e1621; --sidebar: #17212b; --hover: #202b36; --active: #2b5278;
+    --msg-in: #182533; --msg-out: #2b5278; --text: #f5f5f5; --muted: #7f91a4;
+    --accent: #5288c1; --border: #101921;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); height: 100dvh; overflow: hidden; display: flex; }
+  #auth-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .auth-card {
+    background: var(--sidebar); width: 100%; max-width: 380px; padding: 28px;
+    border-radius: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); text-align: center;
+  }
+  .auth-card h1 { font-size: 22px; margin-bottom: 6px; }
+  .auth-card p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .avatar-picker {
+    width: 96px; height: 96px; border-radius: 50%; background: #242f3d;
+    margin: 0 auto 18px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; overflow: hidden; border: 2px dashed var(--accent);
+  }
+  .avatar-picker img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar-picker span { font-size: 12px; color: var(--accent); font-weight: 600; }
+  input[type="text"] {
+    width: 100%; padding: 12px 14px; margin-bottom: 12px; border-radius: 10px;
+    border: 1px solid #242f3d; background: #0e1621; color: var(--text); font-size: 15px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  .btn {
+    width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--accent);
+    color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .err { color: #ff6b6b; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+  .app { display: flex; width: 100%; height: 100%; }
+  .sidebar {
+    width: 320px; background: var(--sidebar); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .me-info { display: flex; align-items: center; gap: 10px; }
+  .ava {
+    width: 42px; height: 42px; border-radius: 50%; background: #3b5998;
+    display: flex; align-items: center; justify-content: center; font-weight: bold;
+    overflow: hidden; flex-shrink: 0; font-size: 16px;
+  }
+  .ava img { width: 100%; height: 100%; object-fit: cover; }
+  .search-box { padding: 10px 12px; }
+  .search-box input { margin: 0; padding: 9px 12px; font-size: 14px; border-radius: 20px; }
+  .chat-list { flex: 1; overflow-y: auto; }
+  .chat-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+  .chat-item:hover { background: var(--hover); }
+  .chat-item.active { background: var(--active); }
+  .chat-meta { flex: 1; min-width: 0; }
+  .chat-title { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 5px; }
+  .chat-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #3390ec; color: #fff; font-size: 10px; width: 16px; height: 16px;
+    border-radius: 50%; flex-shrink: 0;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #4cd137; display: inline-block; }
+  .chat-area { flex: 1; display: flex; flex-direction: column; background: var(--bg); min-width: 0; }
+  .chat-header {
+    height: 60px; background: var(--sidebar); padding: 0 16px; display: flex;
+    align-items: center; gap: 12px; border-bottom: 1px solid var(--border);
+  }
+  .back-btn { display: none; background: none; border: none; color: var(--accent); font-size: 22px; cursor: pointer; }
+  .messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 75%; padding: 9px 13px; border-radius: 14px; background: var(--msg-in); align-self: flex-start; word-wrap: break-word; }
+  .msg.out { background: var(--msg-out); align-self: flex-end; border-bottom-right-radius: 4px; }
+  .msg.in { border-bottom-left-radius: 4px; }
+  .msg-sender { font-size: 12px; font-weight: 600; color: #64b5f6; margin-bottom: 3px; display: flex; align-items: center; gap: 4px; }
+  .msg-text { font-size: 15px; line-height: 1.38; }
+  .msg-time { font-size: 11px; color: rgba(255,255,255,0.55); text-align: right; margin-top: 4px; }
+  .input-bar { padding: 10px 14px; background: var(--sidebar); display: flex; gap: 10px; align-items: center; }
+  .input-bar input { margin: 0; border-radius: 22px; padding: 11px 16px; }
+  .send-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; flex-shrink: 0; }
+  @media (max-width: 720px) {
+    .sidebar { width: 100%; }
+    .chat-area { display: none; width: 100%; }
+    body.chat-open .sidebar { display: none; }
+    body.chat-open .chat-area { display: flex; }
+    .back-btn { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+
+<div id="auth-screen">
+  <div class="auth-card">
+    <h1>Создать профиль</h1>
+    <p>Без почты и паролей — просто выбери имя и @username</p>
+    <label class="avatar-picker" id="ava-preview">
+      <span>+ Фото</span>
+      <input type="file" id="ava-input" accept="image/*" hidden>
+    </label>
+    <input type="text" id="reg-nick" placeholder="Твой никнейм (например, arboten)" maxlength="24">
+    <input type="text" id="reg-user" placeholder="@username (латиница, цифры)" maxlength="20">
+    <div class="err" id="reg-err"></div>
+    <button class="btn" onclick="registerUser()">Войти в чат</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="me-info">
+        <div class="ava" id="my-ava"></div>
+        <div>
+          <div id="my-nick" style="font-weight:600; font-size:15px;"></div>
+          <div id="my-user" style="font-size:12px; color:var(--muted);"></div>
+        </div>
+      </div>
+      <button onclick="logout()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;">Выйти</button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="Поиск по @username или имени..." oninput="renderUsers()">
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+  </div>
+
+  <div class="chat-area">
+    <div class="chat-header">
+      <button class="back-btn" onclick="closeMobileChat()">←</button>
+      <div class="ava" id="header-ava">#</div>
+      <div>
+        <div class="chat-title" id="header-title">Общий чат</div>
+        <div class="chat-sub" id="header-sub">Все участники сервера</div>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="input-bar">
+      <input type="text" id="msg-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendMessage()">
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let me = JSON.parse(localStorage.getItem("pg_user") || "null");
+let avatarDataUrl = "";
+let ws = null;
+let allUsers = [];
+let allMessages = [];
+let currentChat = "general";
+
+document.getElementById("ava-input").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160; canvas.height = 160;
+      const ctx = canvas.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - minSide)/2, (img.height - minSide)/2, minSide, minSide, 0, 0, 160, 160);
+      avatarDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      document.getElementById("ava-preview").innerHTML = '<img src="' + avatarDataUrl + '">';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+async function registerUser() {
+  const nickname = document.getElementById("reg-nick").value.trim();
+  const username = document.getElementById("reg-user").value.trim().replace(/^@+/, "").toLowerCase();
+  const err = document.getElementById("reg-err");
+  if (!nickname) { err.textContent = "Введи никнейм"; return; }
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) { err.textContent = "Юзернейм: 3–20 символов (a-z, 0-9, _)"; return; }
+
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ nickname, username, avatar: avatarDataUrl })
+  });
+  const data = await res.json();
+  if (!data.ok) { err.textContent = data.error; return; }
+  me = data.user;
+  localStorage.setItem("pg_user", JSON.stringify(me));
+  startApp();
+}
+
+function logout() { localStorage.removeItem("pg_user"); location.reload(); }
+
+function renderAvatar(el, avatar, fallbackText) {
+  el.innerHTML = avatar ? '<img src="' + avatar + '">' : (fallbackText || "?").charAt(0).toUpperCase();
+}
+
+async function startApp() {
+  document.getElementById("auth-screen").style.display = "none";
+  renderAvatar(document.getElementById("my-ava"), me.avatar, me.nickname);
+  document.getElementById("my-nick").innerHTML = me.nickname + (me.verified ? ' <span class="badge">✔</span>' : '');
+  document.getElementById("my-user").textContent = "@" + me.username;
+
+  const hist = await fetch("/api/history").then(r => r.json());
+  allMessages = hist.messages || [];
+  renderMessages();
+
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host + "/ws/" + me.username);
+  ws.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+    if (data.type === "users") { allUsers = data.users; renderUsers(); }
+    else if (data.type === "message") { allMessages.push(data.message); renderMessages(); }
+  };
+  ws.onclose = function() { setTimeout(startApp, 2000); };
+}
+
+function renderUsers() {
+  const q = document.getElementById("search-input").value.trim().toLowerCase().replace(/^@/, "");
+  const list = document.getElementById("chat-list");
+  list.innerHTML = "";
+
+  const gen = document.createElement("div");
+  gen.className = "chat-item" + (currentChat === "general" ? " active" : "");
+  gen.innerHTML = '<div class="ava" style="background:#2b5278;">#</div><div class="chat-meta"><div class="chat-title">Общий чат</div><div class="chat-sub">Все участники</div></div>';
+  gen.onclick = function() { selectChat("general"); };
+  list.appendChild(gen);
+
+  allUsers.filter(function(u) { return u.username !== me.username; }).forEach(function(u) {
+    if (q && !u.username.includes(q) && !u.nickname.toLowerCase().includes(q)) return;
+    const item = document.createElement("div");
+    item.className = "chat-item" + (currentChat === u.username ? " active" : "");
+    const avaHtml = u.avatar ? '<img src="' + u.avatar + '">' : u.nickname.charAt(0).toUpperCase();
+    const badge = u.verified ? '<span class="badge">✔</span>' : '';
+    const status = u.online ? '<span class="dot"></span> онлайн' : '@' + u.username;
+    item.innerHTML = '<div class="ava">' + avaHtml + '</div><div class="chat-meta"><div class="chat-title">' + u.nickname + ' ' + badge + '</div><div class="chat-sub">' + status + '</div></div>';
+    item.onclick = function() { selectChat(u.username); };
+    list.appendChild(item);
+  });
+}
+
+function selectChat(chatId) {
+  currentChat = chatId;
+  document.body.classList.add("chat-open");
+  const hAva = document.getElementById("header-ava");
+  const hTitle = document.getElementById("header-title");
+  const hSub = document.getElementById("header-sub");
+  if (chatId === "general") {
+    hAva.innerHTML = "#"; hTitle.textContent = "Общий чат"; hSub.textContent = "Все участники сервера";
+  } else {
+    const u = allUsers.find(function(x) { return x.username === chatId; }) || { nickname: chatId, username: chatId };
+    renderAvatar(hAva, u.avatar, u.nickname);
+    hTitle.innerHTML = u.nickname + (u.verified ? ' <span class="badge">✔</span>' : '');
+    hSub.textContent = "@" + u.username;
+  }
+  renderUsers(); renderMessages();
+}
+
+function closeMobileChat() { document.body.classList.remove("chat-open"); }
+
+function renderMessages() {
+  const box = document.getElementById("messages");
+  box.innerHTML = "";
+  const filtered = allMessages.filter(function(m) {
+    if (currentChat === "general") return m.chat === "general";
+    return (m.sender === me.username && m.chat === currentChat) || (m.sender === currentChat && m.chat === me.username);
+  });
+  filtered.forEach(function(m) {
+    const isOut = m.sender === me.username;
+    const div = document.createElement("div");
+    div.className = "msg " + (isOut ? "out" : "in");
+    const badge = m.verified ? '<span class="badge">✔</span>' : '';
+    const senderHtml = (!isOut && currentChat === "general") ? '<div class="msg-sender">' + m.nickname + ' ' + badge + '</div>' : '';
+    div.innerHTML = senderHtml + '<div class="msg-text"></div><div class="msg-time">' + m.time + '</div>';
+    div.querySelector(".msg-text").textContent = m.text;
+    box.appendChild(div);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendMessage() {
+  const inp = document.getElementById("msg-input");
+  const text = inp.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ chat: currentChat, text: text }));
+  inp.value = "";
+}
+
+if (me) startApp();
+</script>
+</body>
+</html>
