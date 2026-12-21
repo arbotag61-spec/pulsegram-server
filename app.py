@@ -261,153 +261,171 @@ async def auth_google(payload: dict):
     if existing:
         user_out = {
             "username": existing["username"],
-"nickname": existing["nickname"],
-"avatar": existing.get("avatar", ""),
-"bio": existing.get("bio", ""),
-"email": email,
-"auth_token": existing["auth_token"],
-"verified": bool(existing.get("is_verified")) or (existing["username"] in CREATOR_USERNAMES),
-"premium": bool(existing.get("is_premium")) or (existing["username"] in CREATOR_USERNAMES),
-"hide_online": bool(existing.get("hide_online")),
-}
-return {"ok": True, "registered": True, "user": user_out}
-return {"ok": True, "registered": False, "email": email}
+            "nickname": existing["nickname"],
+            "avatar": existing.get("avatar", ""),
+            "bio": existing.get("bio", ""),
+            "email": email,
+            "auth_token": existing["auth_token"],
+            "verified": bool(existing.get("is_verified")) or (existing["username"] in CREATOR_USERNAMES),
+            "premium": bool(existing.get("is_premium")) or (existing["username"] in CREATOR_USERNAMES),
+            "hide_online": bool(existing.get("hide_online")),
+        }
+        return {"ok": True, "registered": True, "user": user_out}
+    return {"ok": True, "registered": False, "email": email}
+
 @app.post("/api/register")
 async def register(payload: dict):
-nickname = str(payload.get("nickname", "")).strip()[:24]
-username = str(payload.get("username", "")).strip().lstrip("@").lower()
-avatar = str(payload.get("avatar", ""))
-bio = str(payload.get("bio", "")).strip()[:120]
-email = str(payload.get("email", "")).strip().lower()
-hide_online = bool(payload.get("hide_online", False))
-client_token = str(payload.get("auth_token", "")).strip()
-if not nickname or not re.fullmatch(r"[a-z0-9_]{3,20}", username):
-return {"ok": False, "error": "Юзернейм: 3-20 символов (a-z, 0-9, _)"}
-existing = get_user(username)
-if existing:
-saved_token = existing.get("auth_token", "")
-saved_email = existing.get("email", "")
-if saved_token and saved_token != client_token:
-if not (email and saved_email and email == saved_email):
-return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
-token = existing["auth_token"] if (existing and existing.get("auth_token")) else secrets.token_hex(24)
-is_ver = (username in CREATOR_USERNAMES) or (bool(existing.get("is_verified")) if existing else False)
-is_prem = (username in CREATOR_USERNAMES) or (bool(existing.get("is_premium")) if existing else False)
-final_email = email or (existing.get("email", "") if existing else "")
-with get_conn() as conn:
-with conn.cursor() as cur:
-if avatar:
-cur.execute("""
-INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium, hide_online)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-ON CONFLICT (username) DO UPDATE SET
-nickname = EXCLUDED.nickname,
-avatar = EXCLUDED.avatar,
-bio = EXCLUDED.bio,
-hide_online = EXCLUDED.hide_online,
-email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
-auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
-is_verified = EXCLUDED.is_verified,
-is_premium = EXCLUDED.is_premium;
-""", (username, nickname, avatar, bio, final_email, token, is_ver, is_prem, hide_online))
-else:
-cur.execute("""
-INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium, hide_online)
-VALUES (%s, %s, '', %s, %s, %s, %s, %s, %s)
-ON CONFLICT (username) DO UPDATE SET
-nickname = EXCLUDED.nickname,
-bio = EXCLUDED.bio,
-hide_online = EXCLUDED.hide_online,
-email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
-auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
-is_verified = EXCLUDED.is_verified,
-is_premium = EXCLUDED.is_premium;
-""", (username, nickname, bio, final_email, token, is_ver, is_prem, hide_online))
-conn.commit()
-user_db = get_user(username)
-user_out = {
-"username": user_db["username"],
-"nickname": user_db["nickname"],
-"avatar": user_db.get("avatar", ""),
-"bio": user_db.get("bio", ""),
-"email": user_db.get("email", ""),
-"auth_token": user_db["auth_token"],
-"verified": bool(user_db.get("is_verified")) or (username in CREATOR_USERNAMES),
-"premium": bool(user_db.get("is_premium")) or (username in CREATOR_USERNAMES),
-"hide_online": bool(user_db.get("hide_online")),
-}
-await manager.broadcast_users()
-return {"ok": True, "user": user_out}
+    nickname = str(payload.get("nickname", "")).strip()[:24]
+    username = str(payload.get("username", "")).strip().lstrip("@").lower()
+    avatar = str(payload.get("avatar", ""))
+    bio = str(payload.get("bio", "")).strip()[:120]
+    email = str(payload.get("email", "")).strip().lower()
+    hide_online = bool(payload.get("hide_online", False))
+    client_token = str(payload.get("auth_token", "")).strip()
+
+    if not nickname or not re.fullmatch(r"[a-z0-9_]{3,20}", username):
+        return {"ok": False, "error": "Юзернейм: 3-20 символов (a-z, 0-9, _)"}
+
+    existing = get_user(username)
+    if existing:
+        saved_token = existing.get("auth_token", "")
+        saved_email = existing.get("email", "")
+        if saved_token and saved_token != client_token:
+            if not (email and saved_email and email == saved_email):
+                return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
+
+    token = existing["auth_token"] if (existing and existing.get("auth_token")) else secrets.token_hex(24)
+    is_ver = (username in CREATOR_USERNAMES) or (bool(existing.get("is_verified")) if existing else False)
+    is_prem = (username in CREATOR_USERNAMES) or (bool(existing.get("is_premium")) if existing else False)
+    final_email = email or (existing.get("email", "") if existing else "")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            if avatar:
+                cur.execute("""
+                    INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium, hide_online)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (username) DO UPDATE SET
+                        nickname = EXCLUDED.nickname,
+                        avatar = EXCLUDED.avatar,
+                        bio = EXCLUDED.bio,
+                        hide_online = EXCLUDED.hide_online,
+                        email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+                        auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
+                        is_verified = EXCLUDED.is_verified,
+                        is_premium = EXCLUDED.is_premium;
+                """, (username, nickname, avatar, bio, final_email, token, is_ver, is_prem, hide_online))
+            else:
+                cur.execute("""
+                    INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium, hide_online)
+                    VALUES (%s, %s, '', %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (username) DO UPDATE SET
+                        nickname = EXCLUDED.nickname,
+                        bio = EXCLUDED.bio,
+                        hide_online = EXCLUDED.hide_online,
+                        email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+                        auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
+                        is_verified = EXCLUDED.is_verified,
+                        is_premium = EXCLUDED.is_premium;
+                """, (username, nickname, bio, final_email, token, is_ver, is_prem, hide_online))
+        conn.commit()
+
+    user_db = get_user(username)
+    user_out = {
+        "username": user_db["username"],
+        "nickname": user_db["nickname"],
+        "avatar": user_db.get("avatar", ""),
+        "bio": user_db.get("bio", ""),
+        "email": user_db.get("email", ""),
+        "auth_token": user_db["auth_token"],
+        "verified": bool(user_db.get("is_verified")) or (username in CREATOR_USERNAMES),
+        "premium": bool(user_db.get("is_premium")) or (username in CREATOR_USERNAMES),
+        "hide_online": bool(user_db.get("hide_online")),
+    }
+    await manager.broadcast_users()
+    return {"ok": True, "user": user_out}
+
 @app.post("/api/admin/toggle")
 async def admin_toggle(payload: dict):
-admin_user = str(payload.get("admin_username", "")).strip().lower()
-admin_token = str(payload.get("admin_token", "")).strip()
-target_user = str(payload.get("target_username", "")).strip().lower()
-field = str(payload.get("field", "is_verified"))
-state = bool(payload.get("state", True))
-admin_db = get_user(admin_user)
-if admin_user not in CREATOR_USERNAMES or not admin_db or admin_db.get("auth_token") != admin_token:
-return {"ok": False, "error": "Доступ запрещён"}
-if field not in ("is_verified", "is_premium"):
-return {"ok": False, "error": "Неверное поле"}
-if target_user in CREATOR_USERNAMES:
-state = True
-with get_conn() as conn:
-with conn.cursor() as cur:
-cur.execute(f"UPDATE users SET {field} = %s WHERE username = %s;", (state, target_user))
-conn.commit()
-await manager.broadcast_users()
-return {"ok": True}
+    admin_user = str(payload.get("admin_username", "")).strip().lower()
+    admin_token = str(payload.get("admin_token", "")).strip()
+    target_user = str(payload.get("target_username", "")).strip().lower()
+    field = str(payload.get("field", "is_verified"))
+    state = bool(payload.get("state", True))
+
+    admin_db = get_user(admin_user)
+    if admin_user not in CREATOR_USERNAMES or not admin_db or admin_db.get("auth_token") != admin_token:
+        return {"ok": False, "error": "Доступ запрещён"}
+
+    if field not in ("is_verified", "is_premium"):
+        return {"ok": False, "error": "Неверное поле"}
+
+    if target_user in CREATOR_USERNAMES:
+        state = True
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"UPDATE users SET {field} = %s WHERE username = %s;", (state, target_user))
+        conn.commit()
+
+    await manager.broadcast_users()
+    return {"ok": True}
+
 @app.get("/api/history")
 async def history():
-return {"messages": get_recent_messages(250)}
+    return {"messages": get_recent_messages(250)}
+
 @app.websocket("/ws/{username}")
 async def websocket_endpoint(ws: WebSocket, username: str):
-user = get_user(username)
-if not user:
-await ws.close()
-return
-await manager.connect(username, ws)
-try:
-while True:
-data = json.loads(await ws.receive_text())
-pkt_type = str(data.get("type", "chat_msg"))
-# Пересылка WebRTC-сигналов для живых звонков 1-на-1
-if pkt_type in ("call_offer", "call_answer", "call_ice", "call_end"):
-target = str(data.get("target", "")).strip().lower()
-if target:
-data["from"] = username
-data["from_nick"] = user["nickname"]
-await manager.send_to_user(target, data)
-continue
-msg_type = str(data.get("msg_type", "text")).strip()
-text = str(data.get("text", "")).strip()
-file_data = str(data.get("file_data", ""))
-file_name = str(data.get("file_name", ""))[:80]
-chat = str(data.get("chat", "general")).strip()
-if not text and not file_data:
-continue
-if len(file_data) > 4_500_000:
-continue
-user = get_user(username) or user
-is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
-is_prem = bool(user.get("is_premium")) or (username in CREATOR_USERNAMES)
-msg = {
-"sender": username,
-"nickname": user["nickname"],
-"verified": is_ver,
-"premium": is_prem,
-"chat": chat,
-"msg_type": msg_type,
-"text": text,
-"file_data": file_data,
-"file_name": file_name,
-"time": datetime.now().strftime("%H:%M"),
-}
-await manager.send_message(msg)
-except WebSocketDisconnect:
-manager.disconnect(username, ws)
-await manager.broadcast_users()
-if name == "main":
-port = int(os.environ.get("PORT", 8000))
-uvicorn.run(app, host="0.0.0.0", port=port)
+    user = get_user(username)
+    if not user:
+        await ws.close()
+        return
+    await manager.connect(username, ws)
+    try:
+        while True:
+            data = json.loads(await ws.receive_text())
+            pkt_type = str(data.get("type", "chat_msg"))
+
+            if pkt_type in ("call_offer", "call_answer", "call_ice", "call_end"):
+                target = str(data.get("target", "")).strip().lower()
+                if target:
+                    data["from"] = username
+                    data["from_nick"] = user["nickname"]
+                    await manager.send_to_user(target, data)
+                continue
+
+            msg_type = str(data.get("msg_type", "text")).strip()
+            text = str(data.get("text", "")).strip()
+            file_data = str(data.get("file_data", ""))
+            file_name = str(data.get("file_name", ""))[:80]
+            chat = str(data.get("chat", "general")).strip()
+
+            if not text and not file_data:
+                continue
+            if len(file_data) > 4_500_000:
+                continue
+
+            user = get_user(username) or user
+            is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
+            is_prem = bool(user.get("is_premium")) or (username in CREATOR_USERNAMES)
+            msg = {
+                "sender": username,
+                "nickname": user["nickname"],
+                "verified": is_ver,
+                "premium": is_prem,
+                "chat": chat,
+                "msg_type": msg_type,
+                "text": text,
+                "file_data": file_data,
+                "file_name": file_name,
+                "time": datetime.now().strftime("%H:%M"),
+            }
+            await manager.send_message(msg)
+    except WebSocketDisconnect:
+        manager.disconnect(username, ws)
+        await manager.broadcast_users()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
