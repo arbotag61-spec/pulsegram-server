@@ -284,37 +284,37 @@ async def toggle_badge(payload: dict):
     return {"ok": True, field: new_val}
 @app.get("/api/history")
 async def history():
-return {"messages": get_recent_messages(300)}
+    return {"messages": get_recent_messages(300)}
+
 @app.websocket("/ws/{username}")
 async def websocket_endpoint(ws: WebSocket, username: str):
-user = get_user(username)
-if not user:
-await ws.close()
-return
-await manager.connect(username, ws)
-try:
-while True:
-data = json.loads(await ws.receive_text())
-text = str(data.get("text", "")).strip()
-image = str(data.get("image", "")).strip()
-chat = str(data.get("chat", "general")).strip()
-if not text and not image:
-continue
-user = get_user(username) or user
-msg = {
-"sender": username,
-"nickname": user["nickname"],
-"verified": bool(user.get("verified", False)),
-"premium": bool(user.get("premium", False)),
-"chat": chat,
-"text": text,
-"image": image,
-"time": datetime.now().strftime("%H:%M"),
-}
-await manager.send_message(msg)
-except WebSocketDisconnect:
-manager.disconnect(username, ws)
-await manager.broadcast_users()
-if name == "main":
-port = int(os.environ.get("PORT", 8000))
-uvicorn.run(app, host="0.0.0.0", port=port)
+    user = get_user(username)
+    if not user:
+        await ws.close()
+        return
+    await manager.connect(username, ws)
+    try:
+        while True:
+            data = json.loads(await ws.receive_text())
+            text = str(data.get("text", "")).strip()
+            chat = str(data.get("chat", "general")).strip()
+            if not text:
+                continue
+            user = get_user(username) or user
+            is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
+            msg = {
+                "sender": username,
+                "nickname": user["nickname"],
+                "verified": is_ver,
+                "chat": chat,
+                "text": text,
+                "time": datetime.now().strftime("%H:%M"),
+            }
+            await manager.send_message(msg)
+    except WebSocketDisconnect:
+        manager.disconnect(username, ws)
+        await manager.broadcast_users()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
