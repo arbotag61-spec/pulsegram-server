@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 from datetime import datetime
 from typing import Dict, List
 
@@ -17,6 +18,9 @@ CREATOR_USERNAMES = {"arboten"}
 DB_HOST = ".".join(["aws-1-eu-west-1", "pooler", "supabase", "com"])
 DB_USER = "postgres.ziqkitejykmxgxbvpuan"
 DB_PASS = os.environ.get("DB_PASSWORD", "")
+
+SUPABASE_URL = "https://supabase.co"
+SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
 
 def get_conn():
     return psycopg2.connect(
@@ -39,16 +43,18 @@ def init_db():
                     username TEXT PRIMARY KEY,
                     nickname TEXT NOT NULL,
                     avatar TEXT DEFAULT '',
-                    bio TEXT DEFAULT 'На связи в PulseGram',
-                    verified BOOLEAN DEFAULT FALSE,
-                    premium BOOLEAN DEFAULT FALSE,
-                    secret_token TEXT DEFAULT ''
+                    bio TEXT DEFAULT '',
+                    email TEXT DEFAULT '',
+                    auth_token TEXT DEFAULT '',
+                    is_verified BOOLEAN DEFAULT FALSE,
+                    is_premium BOOLEAN DEFAULT FALSE
                 );
             """)
-            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT 'На связи в PulseGram';")
-            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN DEFAULT FALSE;")
-            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS premium BOOLEAN DEFAULT FALSE;")
-            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS secret_token TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_token TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium BOOLEAN DEFAULT FALSE;")
 
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
@@ -56,15 +62,12 @@ def init_db():
                     sender TEXT NOT NULL,
                     nickname TEXT NOT NULL,
                     verified BOOLEAN DEFAULT FALSE,
-                    premium BOOLEAN DEFAULT FALSE,
                     chat TEXT NOT NULL,
                     text TEXT NOT NULL,
-                    image TEXT DEFAULT '',
                     time TEXT NOT NULL
                 );
             """)
-            cur.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS premium BOOLEAN DEFAULT FALSE;")
-            cur.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS image TEXT DEFAULT '';")
+            cur.execute("UPDATE users SET is_verified = TRUE WHERE username = 'arboten';")
         conn.commit()
 
 init_db()
@@ -74,30 +77,26 @@ def get_all_users() -> List[dict]:
         return list()
     with get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT username, nickname, avatar, bio, verified, premium FROM users;")
-            rows = list()
-            for r in cur.fetchall():
-                d = dict(r)
-                if d["username"] in CREATOR_USERNAMES:
-                    d["verified"] = True
-                    d["premium"] = True
-                rows.append(d)
-            return rows
+            cur.execute("SELECT username, nickname, avatar, bio, is_verified, is_premium FROM users;")
+            return [dict(row) for row in cur.fetchall()]
 
 def get_user(username: str):
     if not DB_PASS:
         return None
     with get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT username, nickname, avatar, bio, verified, premium, secret_token FROM users WHERE username = %s;", (username,))
+            cur.execute("SELECT * FROM users WHERE username = %s;", (username,))
             row = cur.fetchone()
-            if not row:
-                return None
-            d = dict(row)
-            if d["username"] in CREATOR_USERNAMES:
-                d["verified"] = True
-                d["premium"] = True
-            return d
+            return dict(row) if row else None
+
+def get_user_by_email(email: str):
+    if not DB_PASS or not email:
+        return None
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM users WHERE email = %s;", (email,))
+            row = cur.fetchone()
+            return dict(row) if row else None
 
 def save_message(msg: dict):
     if not DB_PASS:
@@ -105,9 +104,9 @@ def save_message(msg: dict):
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                INSERT INTO messages (sender, nickname, verified, premium, chat, text, image, time)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
-            """, (msg["sender"], msg["nickname"], msg["verified"], msg["premium"], msg["chat"], msg["text"], msg.get("image", ""), msg["time"]))
+                INSERT INTO messages (sender, nickname, verified, chat, text, time)
+                VALUES (%s, %s, %s, %s, %s, %s);
+            """, (msg["sender"], msg["nickname"], msg["verified"], msg["chat"], msg["text"], msg["time"]))
         conn.commit()
 
 def get_recent_messages(limit: int = 300) -> List[dict]:
@@ -116,7 +115,7 @@ def get_recent_messages(limit: int = 300) -> List[dict]:
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT sender, nickname, verified, premium, chat, text, image, time
+                SELECT sender, nickname, verified, chat, text, time
                 FROM messages ORDER BY id DESC LIMIT %s;
             """, (limit,))
             rows = [dict(row) for row in cur.fetchall()]
@@ -140,7 +139,15 @@ class ConnectionManager:
 
     async def broadcast_users(self):
         users_list = [
-            {**u, "online": u["username"] in self.active}
+            {
+                "username": u["username"],
+                "nickname": u["nickname"],
+                "avatar": u.get("avatar", ""),
+                "bio": u.get("bio", ""),
+                "verified": bool(u.get("is_verified")) or (u["username"] in CREATOR_USERNAMES),
+                "premium": bool(u.get("is_premium")),
+                "online": u["username"] in self.active,
+            }
             for u in get_all_users()
         ]
         payload = json.dumps({"type": "users", "users": users_list})
@@ -174,147 +181,144 @@ manager = ConnectionManager()
 @app.get("/")
 async def index():
     with open("index.html", "r", encoding="utf-8") as f:
-        return HTMLResponse(f.read())
+        html = f.read()
+        html = html.replace("__SUPABASE_URL__", SUPABASE_URL)
+        html = html.replace("__SUPABASE_ANON_KEY__", SUPABASE_ANON_KEY)
+        return HTMLResponse(html)
+
+@app.post("/api/auth/google")
+async def auth_google(payload: dict):
+    email = str(payload.get("email", "")).strip().lower()
+    if not email:
+        return {"ok": False, "error": "Почта не получена"}
+    existing = get_user_by_email(email)
+    if existing:
+        user_out = {
+            "username": existing["username"],
+            "nickname": existing["nickname"],
+            "avatar": existing.get("avatar", ""),
+            "bio": existing.get("bio", ""),
+            "email": email,
+            "auth_token": existing["auth_token"],
+            "verified": bool(existing.get("is_verified")) or (existing["username"] in CREATOR_USERNAMES),
+            "premium": bool(existing.get("is_premium")),
+        }
+        return {"ok": True, "registered": True, "user": user_out}
+    return {"ok": True, "registered": False, "email": email}
 
 @app.post("/api/register")
 async def register(payload: dict):
     nickname = str(payload.get("nickname", "")).strip()[:24]
     username = str(payload.get("username", "")).strip().lstrip("@").lower()
     avatar = str(payload.get("avatar", ""))
-    bio = str(payload.get("bio", "На связи в PulseGram")).strip()[:120]
-    token = str(payload.get("secret_token", "")).strip()
+    bio = str(payload.get("bio", "")).strip()[:120]
+    email = str(payload.get("email", "")).strip().lower()
+    client_token = str(payload.get("auth_token", "")).strip()
 
     if not nickname or not re.fullmatch(r"[a-z0-9_]{3,20}", username):
         return {"ok": False, "error": "Юзернейм: 3–20 символов (a-z, 0-9, _)"}
 
     existing = get_user(username)
-    if existing:
-        # Если юзернейм уже существует: пускаем только владельца с тем же токеном (или если токен еще не был задан)
-        if existing.get("secret_token") and existing["secret_token"] != token:
-            return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
 
-    new_token = token if token else os.urandom(16).hex()
-    is_creator = username in CREATOR_USERNAMES
+    if existing:
+        saved_token = existing.get("auth_token", "")
+        saved_email = existing.get("email", "")
+        if saved_token and saved_token != client_token:
+            if not (email and saved_email and email == saved_email):
+                return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
+
+    token = existing["auth_token"] if (existing and existing.get("auth_token")) else secrets.token_hex(24)
+    is_ver = (username in CREATOR_USERNAMES) or (bool(existing.get("is_verified")) if existing else False)
+    is_prem = bool(existing.get("is_premium")) if existing else False
+    final_email = email or (existing.get("email", "") if existing else "")
 
     with get_conn() as conn:
         with conn.cursor() as cur:
-            if existing:
+            if avatar:
                 cur.execute("""
-                    UPDATE users SET nickname = %s, bio = %s, secret_token = %s
-                    WHERE username = %s;
-                """, (nickname, bio, new_token, username))
-                if avatar:
-                    cur.execute("UPDATE users SET avatar = %s WHERE username = %s;", (avatar, username))
+                    INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (username) DO UPDATE SET
+                        nickname = EXCLUDED.nickname,
+                        avatar = EXCLUDED.avatar,
+                        bio = EXCLUDED.bio,
+                        email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+                        auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
+                        is_verified = EXCLUDED.is_verified;
+                """, (username, nickname, avatar, bio, final_email, token, is_ver, is_prem))
             else:
                 cur.execute("""
-                    INSERT INTO users (username, nickname, avatar, bio, verified, premium, secret_token)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s);
-                """, (username, nickname, avatar, bio, is_creator, is_creator, new_token))
-        conn.commit()
-
-    user_out = get_user(username)
-    await manager.broadcast_users()
-    return {"ok": True, "user": user_out}
-
-@app.post("/api/update_profile")
-async def update_profile(payload: dict):
-    old_username = str(payload.get("old_username", "")).strip().lower()
-    new_username = str(payload.get("new_username", "")).strip().lstrip("@").lower()
-    nickname = str(payload.get("nickname", "")).strip()[:24]
-    bio = str(payload.get("bio", "")).strip()[:120]
-    avatar = str(payload.get("avatar", ""))
-    token = str(payload.get("secret_token", "")).strip()
-
-    user = get_user(old_username)
-    if not user or (user.get("secret_token") and user["secret_token"] != token):
-        return {"ok": False, "error": "Ошибка доступа к профилю"}
-
-    if not nickname or not re.fullmatch(r"[a-z0-9_]{3,20}", new_username):
-        return {"ok": False, "error": "Некорректное имя или @username"}
-
-    if new_username != old_username:
-        if get_user(new_username):
-            return {"ok": False, "error": f"Юзернейм @{new_username} уже занят!"}
-
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                UPDATE users SET username = %s, nickname = %s, bio = %s
-                WHERE username = %s;
-            """, (new_username, nickname, bio, old_username))
-            if avatar:
-                cur.execute("UPDATE users SET avatar = %s WHERE username = %s;", (avatar, new_username))
-        conn.commit()
-
-    user_out = get_user(new_username)
-    await manager.broadcast_users()
-    return {"ok": True, "user": user_out}
-
-@app.post("/api/admin/toggle_badge")
-async def toggle_badge(payload: dict):
-    admin_user = str(payload.get("admin_username", "")).strip().lower()
-    admin_token = str(payload.get("admin_token", "")).strip()
-    target_user = str(payload.get("target_username", "")).strip().lower()
-    field = str(payload.get("field", "verified"))
-
-    if admin_user not in CREATOR_USERNAMES:
-        return {"ok": False, "error": "Только создатель может выдавать статусы"}
-
-    admin_db = get_user(admin_user)
-    if not admin_db or (admin_db.get("secret_token") and admin_db["secret_token"] != admin_token):
-        return {"ok": False, "error": "Неверный токен создателя"}
-
-    target_db = get_user(target_user)
-    if not target_db:
-        return {"ok": False, "error": "Пользователь не найден"}
-
-    if field not in ("verified", "premium"):
-        return {"ok": False, "error": "Неверное поле"}
-
-    new_val = not bool(target_db.get(field, False))
-    if target_user in CREATOR_USERNAMES and field == "verified":
-        new_val = True
-
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(f"UPDATE users SET {field} = %s WHERE username = %s;", (new_val, target_user))
-        conn.commit()
-
-    await manager.broadcast_users()
-    return {"ok": True, field: new_val}
+                    INSERT INTO users (username, nickname, avatar, bio, email, auth_token, is_verified, is_premium)
+                    VALUES (%s, %s, '', %s, %s, %s, %s, %s)
+                    ON CONFLICT (username) DO UPDATE SET
+                        nickname = EXCLUDED.nickname,
+bio = EXCLUDED.bio,
+email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
+is_verified = EXCLUDED.is_verified;
+""", (username, nickname, bio, final_email, token, is_ver, is_prem))
+conn.commit()
+user_db = get_user(username)
+user_out = {
+"username": user_db["username"],
+"nickname": user_db["nickname"],
+"avatar": user_db.get("avatar", ""),
+"bio": user_db.get("bio", ""),
+"email": user_db.get("email", ""),
+"auth_token": user_db["auth_token"],
+"verified": bool(user_db.get("is_verified")) or (username in CREATOR_USERNAMES),
+"premium": bool(user_db.get("is_premium")),
+}
+await manager.broadcast_users()
+return {"ok": True, "user": user_out}
+@app.post("/api/admin/verify")
+async def admin_verify(payload: dict):
+admin_user = str(payload.get("admin_username", "")).strip().lower()
+admin_token = str(payload.get("admin_token", "")).strip()
+target_user = str(payload.get("target_username", "")).strip().lower()
+state = bool(payload.get("verified", True))
+admin_db = get_user(admin_user)
+if admin_user not in CREATOR_USERNAMES or not admin_db or admin_db.get("auth_token") != admin_token:
+return {"ok": False, "error": "Доступ запрещён: галочки выдаёт только создатель"}
+if target_user in CREATOR_USERNAMES:
+state = True
+with get_conn() as conn:
+with conn.cursor() as cur:
+cur.execute("UPDATE users SET is_verified = %s WHERE username = %s;", (state, target_user))
+conn.commit()
+await manager.broadcast_users()
+return {"ok": True}
 @app.get("/api/history")
 async def history():
-    return {"messages": get_recent_messages(300)}
-
+return {"messages": get_recent_messages(300)}
 @app.websocket("/ws/{username}")
 async def websocket_endpoint(ws: WebSocket, username: str):
-    user = get_user(username)
-    if not user:
-        await ws.close()
-        return
-    await manager.connect(username, ws)
-    try:
-        while True:
-            data = json.loads(await ws.receive_text())
-            text = str(data.get("text", "")).strip()
-            chat = str(data.get("chat", "general")).strip()
-            if not text:
-                continue
-            user = get_user(username) or user
-            is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
-            msg = {
-                "sender": username,
-                "nickname": user["nickname"],
-                "verified": is_ver,
-                "chat": chat,
-                "text": text,
-                "time": datetime.now().strftime("%H:%M"),
-            }
-            await manager.send_message(msg)
-    except WebSocketDisconnect:
-        manager.disconnect(username, ws)
-        await manager.broadcast_users()
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 8000))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+user = get_user(username)
+if not user:
+await ws.close()
+return
+await manager.connect(username, ws)
+try:
+while True:
+data = json.loads(await ws.receive_text())
+text = str(data.get("text", "")).strip()
+chat = str(data.get("chat", "general")).strip()
+if not text:
+continue
+user = get_user(username) or user
+is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
+msg = {
+"sender": username,
+"nickname": user["nickname"],
+"verified": is_ver,
+"chat": chat,
+"text": text,
+"time": datetime.now().strftime("%H:%M"),
+}
+await manager.send_message(msg)
+except WebSocketDisconnect:
+manager.disconnect(username, ws)
+await manager.broadcast_users()
+if name == "main":
+port = int(os.environ.get("PORT", 8000))
+uvicorn.run(app, host="0.0.0.0", port=port)
