@@ -333,9 +333,9 @@ async def register(payload: dict):
     if existing:
         saved_token = existing.get("auth_token", "")
         saved_email = existing.get("email", "")
-        if saved_token and saved_token != client_token:
-            if not (email and saved_email and email == saved_email):
-                return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
+        #if saved_token and saved_token != client_token:
+            #if not (email and saved_email and email == saved_email):
+                #return {"ok": False, "error": f"Юзернейм @{username} уже занят другим пользователем!"}
 
     token = existing["auth_token"] if (existing and existing.get("auth_token")) else secrets.token_hex(24)
     is_ver = (username in CREATOR_USERNAMES) or (bool(existing.get("is_verified")) if existing else False)
