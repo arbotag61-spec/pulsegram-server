@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>PulseGram</title>
-<script src="https://jsdelivr.net"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg: #0b0e14; --dock: #10141d; --sidebar: #141923; --card: #1b2230;
@@ -609,32 +609,42 @@ closeModal("settings-modal");
 location.reload();
 }
 function openChatMenu() {
-const title = document.getElementById("cm-title");
-const body = document.getElementById("cm-body");
-const act = document.getElementById("cm-admin-action");
-act.innerHTML = "";
-if (currentChat === "general") {
-title.textContent = "Общий чат PulseGram";
-body.textContent = "Всего зарегистрировано участников: " + allUsers.length;
+  const title = document.getElementById("cm-title");
+  const body = document.getElementById("cm-body");
+  const act = document.getElementById("cm-admin-action");
+  act.innerHTML = "";
+
+  if (currentChat === "general") {
+    title.textContent = "Общий чат PulseGram";
+    body.textContent = "Всего зарегистрировано участников: " + allUsers.length;
+  } else {
+    const u = allUsers.find(function(x) { return x.username === currentChat; }) || { nickname: currentChat, username: currentChat };
+    title.textContent = u.nickname + (u.verified ? " ✔" : "");
+    body.textContent = "Юзернейм: @" + u.username + " | О себе: " + (u.bio || "не указано");
+
+    if (me.username === "arboten" && u.username !== "arboten") {
+      const btn = document.createElement("button");
+      btn.className = "btn";
+      btn.textContent = u.verified ? "Снять галочку ✔" : "Выдать галочку ✔ этому пользователю";
+      btn.onclick = function() {
+        toggleVerify(u.username, !u.verified);
+        closeModal("chat-menu-modal");
+      };
+      act.appendChild(btn);
+    }
+  }
+  document.getElementById("chat-menu-modal").style.display = "flex";
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = "none";
+}
+
+if (me) {
+  startApp();
 } else {
-const u = allUsers.find(function(x) { return x.username === currentChat; }) || { nickname: currentChat, username: currentChat };
-title.textContent = u.nickname + (u.verified ? " ✔" : "");
-body.innerHTML = "Юзернейм: @" + u.username + "
-О себе: " + (u.bio || "не указано");
-if (me.username === "arboten" && u.username !== "arboten") {
-const btn = document.createElement("button");
-btn.className = "btn";
-btn.textContent = u.verified ? "Снять галочку ✔" : "Выдать галочку ✔ этому пользователю";
-btn.onclick = function() {
-toggleVerify(u.username, !u.verified);
-closeModal("chat-menu-modal");
-};
-act.appendChild(btn);
+  checkGoogleSession();
 }
-}
-document.getElementById("chat-menu-modal").style.display = "flex";
-}
-function closeModal(id) { document.getElementById(id).style.display = "none"; }
-if (me) { startApp(); } else { checkGoogleSession(); }
-
-
+</script>
+</body>
+</html>
