@@ -13,13 +13,24 @@ from fastapi.responses import HTMLResponse
 app = FastAPI()
 
 CREATOR_USERNAMES = {"arboten", "creator", "admin", "boss"}
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+
+DB_HOST = ".".join(["aws-1-eu-west-1", "pooler", "supabase", "com"])
+DB_USER = "postgres.ziqkitejykmxgxbvpuan"
+DB_PASS = os.environ.get("DB_PASSWORD", "")
 
 def get_conn():
-    return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+    return psycopg2.connect(
+        host=DB_HOST,
+        port=5432,
+        dbname="postgres",
+        user=DB_USER,
+        password=DB_PASS,
+        sslmode="require",
+        cursor_factory=RealDictCursor
+    )
 
 def init_db():
-    if not DATABASE_URL:
+    if not DB_PASS:
         return
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -46,7 +57,7 @@ def init_db():
 init_db()
 
 def get_all_users() -> List[dict]:
-    if not DATABASE_URL:
+    if not DB_PASS:
         return list()
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -54,6 +65,8 @@ def get_all_users() -> List[dict]:
             return [dict(row) for row in cur.fetchall()]
 
 def upsert_user(username: str, nickname: str, avatar: str):
+    if not DB_PASS:
+        return
     with get_conn() as conn:
         with conn.cursor() as cur:
             if avatar:
@@ -73,6 +86,8 @@ def upsert_user(username: str, nickname: str, avatar: str):
         conn.commit()
 
 def get_user(username: str):
+    if not DB_PASS:
+        return None
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT username, nickname, avatar FROM users WHERE username = %s;", (username,))
@@ -80,6 +95,8 @@ def get_user(username: str):
             return dict(row) if row else None
 
 def save_message(msg: dict):
+    if not DB_PASS:
+        return
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -89,7 +106,7 @@ def save_message(msg: dict):
         conn.commit()
 
 def get_recent_messages(limit: int = 300) -> List[dict]:
-    if not DATABASE_URL:
+    if not DB_PASS:
         return list()
     with get_conn() as conn:
         with conn.cursor() as cur:
