@@ -518,7 +518,6 @@ PulseGram поддерживает технологию нативной уст�
 html
 
 <script>
-window.onerror = function(m, u, l) { setTimeout(function(){ var e = document.getElementById('reg-err'); if(e) e.textContent = 'JS ERR (' + l + '): ' + m; }, 300); };
 
 if ("serviceWorker" in navigator) {
 navigator.serviceWorker.register("/sw.js").catch(() => {});
