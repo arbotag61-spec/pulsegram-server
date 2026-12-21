@@ -255,25 +255,33 @@ async def toggle_badge(payload: dict):
     admin_user = str(payload.get("admin_username", "")).strip().lower()
     admin_token = str(payload.get("admin_token", "")).strip()
     target_user = str(payload.get("target_username", "")).strip().lower()
-    field = str(payload.get("field", "verified"))  # verified или premium
+    field = str(payload.get("field", "verified"))
 
     if admin_user not in CREATOR_USERNAMES:
-return {"ok": False, "error": "Только создатель может выдавать статусы"}
-admin_db = get_user(admin_user)
-if not admin_db or (admin_db.get("secret_token") and admin_db["secret_token"] != admin_token):
-return {"ok": False, "error": "Неверный токен создателя"}
-target_db = get_user(target_user)
-if not target_db:
-return {"ok": False, "error": "Пользователь не найден"}
-if field not in ("verified", "premium"):
-return {"ok": False, "error": "Неверное поле"}
-new_val = not bool(target_db.get(field, False))
-with get_conn() as conn:
-with conn.cursor() as cur:
-cur.execute(f"UPDATE users SET {field} = %s WHERE username = %s;", (new_val, target_user))
-conn.commit()
-await manager.broadcast_users()
-return {"ok": True, "value": new_val}
+        return {"ok": False, "error": "Только создатель может выдавать статусы"}
+
+    admin_db = get_user(admin_user)
+    if not admin_db or (admin_db.get("secret_token") and admin_db["secret_token"] != admin_token):
+        return {"ok": False, "error": "Неверный токен создателя"}
+
+    target_db = get_user(target_user)
+    if not target_db:
+        return {"ok": False, "error": "Пользователь не найден"}
+
+    if field not in ("verified", "premium"):
+        return {"ok": False, "error": "Неверное поле"}
+
+    new_val = not bool(target_db.get(field, False))
+    if target_user in CREATOR_USERNAMES and field == "verified":
+        new_val = True
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"UPDATE users SET {field} = %s WHERE username = %s;", (new_val, target_user))
+        conn.commit()
+
+    await manager.broadcast_users()
+    return {"ok": True, field: new_val}
 @app.get("/api/history")
 async def history():
 return {"messages": get_recent_messages(300)}
