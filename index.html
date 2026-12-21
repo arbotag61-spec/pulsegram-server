@@ -4,28 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>PulseGram</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://jsdelivr.net"></script>
 <style>
   :root {
-    --bg: #0b0e14;
-    --dock: #10141d;
-    --sidebar: #141923;
-    --card: #1b2230;
-    --hover: #222b3c;
-    --active: #273752;
-    --msg-in: #1b2230;
-    --msg-out: #2b5278;
-    --text: #f3f5f8;
-    --muted: #8492a6;
-    --accent: #3390ec;
-    --border: #1e2636;
+    --bg: #0b0e14; --dock: #10141d; --sidebar: #141923; --card: #1b2230;
+    --hover: #222b3c; --active: #273752; --msg-in: #1b2230; --msg-out: #2b5278;
+    --text: #f3f5f8; --muted: #8492a6; --accent: #3390ec; --border: #1e2636;
   }
   body.theme-purple { --accent: #8b5cf6; --msg-out: #4c3575; --active: #372954; }
   body.theme-emerald { --accent: #10b981; --msg-out: #164e3f; --active: #183d33; }
-
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { background: var(--bg); color: var(--text); height: 100dvh; overflow: hidden; display: flex; }
-
   #auth-screen {
     position: fixed; inset: 0; background: var(--bg); z-index: 200;
     display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -58,10 +47,8 @@
     width: 100%; padding: 13px; border: none; border-radius: 12px; background: var(--accent);
     color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
   }
-  .err { color: #ff6b6b; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
-
+  .err {{ color: #ff6b6b; font-size: 13px; margin-bottom: 10px; min-height: 18px; }}
   .layout { display: flex; width: 100%; height: 100%; }
-
   .dock {
     width: 86px; background: var(--dock); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; align-items: center; padding: 14px 8px;
@@ -72,13 +59,11 @@
     width: 100%; padding: 11px 4px; border-radius: 16px; border: 1px solid transparent;
     background: transparent; color: var(--muted); cursor: pointer; display: flex;
     flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
-    transition: 0.15s;
   }
   .dock-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
   .dock-btn:hover { background: var(--card); color: var(--text); }
   .dock-btn.active { background: var(--card); color: var(--accent); border-color: var(--border); }
   .dock-btn.logout:hover { color: #ff6b6b; background: rgba(255,107,107,0.1); }
-
   .mid-col {
     width: 310px; background: var(--sidebar); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; flex-shrink: 0;
@@ -94,10 +79,7 @@
     display: flex; align-items: center; justify-content: center; font-size: 16px;
   }
   .chat-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-  .chat-item {
-    display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 16px;
-    cursor: pointer; transition: 0.15s;
-  }
+  .chat-item { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 16px; cursor: pointer; }
   .chat-item:hover { background: var(--hover); }
   .chat-item.active { background: var(--active); }
   .ava {
@@ -118,7 +100,6 @@
   }
   .prem-star { color: #fbbf24; font-size: 13px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #4cd137; display: inline-block; margin-right: 4px; }
-
   .right-col { flex: 1; display: flex; flex-direction: column; background: var(--bg); min-width: 0; }
   .chat-header {
     height: 66px; background: var(--sidebar); padding: 0 18px; display: flex;
@@ -140,7 +121,6 @@
   .msg-sender { font-size: 12px; font-weight: 700; color: #64b5f6; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
   .msg-text { font-size: 15px; line-height: 1.4; }
   .msg-time { font-size: 10px; color: rgba(255,255,255,0.55); text-align: right; margin-top: 4px; }
-
   .input-bar {
     padding: 12px 16px; background: var(--sidebar); border-top: 1px solid var(--border);
     display: flex; gap: 10px; align-items: center;
@@ -150,13 +130,11 @@
     background: var(--card); color: var(--muted); cursor: pointer; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center; font-size: 17px;
   }
-  .icon-circle:hover { color: var(--text); }
   .input-bar input { margin: 0; border-radius: 20px; padding: 11px 16px; background: var(--card); }
   .send-btn {
     width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent);
     color: #fff; font-size: 17px; cursor: pointer; flex-shrink: 0;
   }
-
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 150;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -186,88 +164,146 @@
     padding: 6px 10px; border-radius: 8px; border: none; background: var(--accent);
     color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
   }
-
   @media (max-width: 760px) {
     .dock { width: 64px; padding: 10px 4px; }
     .dock-btn span { font-size: 10px; }
     .mid-col { flex: 1; width: auto; }
-.right-col { display: none; width: 100%; }
-body.chat-open .mid-col { display: none; }
-body.chat-open .right-col { display: flex; }
-.back-btn { display: inline-block; }
-}
+    .right-col { display: none; width: 100%; }
+    body.chat-open .mid-col { display: none; }
+    body.chat-open .right-col { display: flex; }
+    .back-btn { display: inline-block; }
+  }
+</style>
+</head>
+<body>
 
+<div id="auth-screen">
+  <div class="auth-card">
+    <h1>PulseGram</h1>
+    <p id="auth-sub">Войди через Google или создай уникальный @username</p>
+    <button class="google-btn" onclick="loginWithGoogle()">
+      <span>G</span> Продолжить с Google
+    </button>
+    <div class="divider">или заполни профиль</div>
+    <label class="avatar-picker" id="ava-preview">
+      <span>+ Фото</span>
+      <input type="file" id="ava-input" accept="image/*" hidden>
+    </label>
+    <input type="text" id="reg-nick" placeholder="Имя (никнейм)" maxlength="24">
+    <input type="text" id="reg-user" placeholder="@username (уникальный, латиница)" maxlength="20">
+    <div class="err" id="reg-err"></div>
+    <button class="btn" onclick="registerUser()">Войти в PulseGram</button>
+  </div>
+</div>
 
-PulseGram
-Войди через Google или создай уникальный @username
-G Продолжить с Google
+<div class="layout">
+  <nav class="dock">
+    <div class="dock-top">
+      <button class="dock-btn" onclick="openSettings()">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <span>Профиль</span>
+      </button>
+      <button class="dock-btn active" onclick="selectChat('general')">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Общий чат</span>
+      </button>
+      <button class="dock-btn" onclick="openSettings()">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Настройки</span>
+      </button>
+    </div>
+    <button class="dock-btn logout" onclick="logout()">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Выход</span>
+    </button>
+  </nav>
 
-или заполни профиль
-Войти в PulseGram
+  <aside class="mid-col">
+    <div class="mid-top">
+      <input type="text" id="search-input" placeholder="Поиск" oninput="renderUsers()">
+      <button class="status-pill-btn" title="PulseGram Premium" onclick="openSettings()">★</button>
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+  </aside>
 
-Профиль
+  <main class="right-col">
+    <header class="chat-header">
+      <div class="header-left">
+        <button class="back-btn" onclick="closeMobileChat()">←</button>
+        <div class="ava" id="header-ava">#</div>
+        <div>
+          <div class="chat-title" id="header-title">Общий чат</div>
+          <div class="chat-sub" id="header-sub">Все участники PulseGram</div>
+        </div>
+      </div>
+      <button class="menu-btn" onclick="openChatMenu()">Меню</button>
+    </header>
+    <div class="messages" id="messages"></div>
+    <div class="input-bar">
+      <button class="icon-circle" title="Прикрепить">📎</button>
+      <input type="text" id="msg-input" placeholder="Написать сообщение" onkeydown="if(event.key==='Enter') sendMessage()">
+      <button class="icon-circle" title="Эмодзи" onclick="addSmile()">😊</button>
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  </main>
+</div>
 
+<div class="modal-bg" id="settings-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>Настройки PulseGram</h2>
+      <button class="close-x" onclick="closeModal('settings-modal')">×</button>
+    </div>
+    <div style="text-align:center;">
+      <label class="avatar-picker" id="set-ava-preview" style="margin-bottom:10px;">
+        <span>Изменить</span>
+        <input type="file" id="set-ava-input" accept="image/*" hidden>
+      </label>
+      <div id="set-email" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></div>
+    </div>
+    <div class="sec-title">Профиль</div>
+    <input type="text" id="set-nick" placeholder="Отображаемый никнейм">
+    <input type="text" id="set-user" placeholder="@username">
+    <input type="text" id="set-bio" placeholder="О себе (статус)">
+    <div class="err" id="set-err"></div>
+    <button class="btn" onclick="saveSettings()">Сохранить профиль</button>
 
+    <div class="sec-title">Оформление</div>
+    <div class="theme-row">
+      <div class="theme-chip" onclick="setTheme('')">Синий</div>
+      <div class="theme-chip" onclick="setTheme('theme-purple')">Неон</div>
+      <div class="theme-chip" onclick="setTheme('theme-emerald')">Изумруд</div>
+    </div>
 
-Общий чат
+    <div class="sec-title">PulseGram Premium</div>
+    <div class="prem-card">
+      <div style="font-weight:700; font-size:15px; margin-bottom:4px;">⭐ Подписка PulseGram Premium</div>
+      <div style="font-size:12px; color:#cbd5e1; margin-bottom:12px;">Эксклюзивная звезда у ника и поддержка проекта.</div>
+      <button class="btn" style="background:#fbbf24; color:#111;" onclick="alert('Оплата на карту подключается! Пока напиши создателю @arboten для активации.')">Оформить подписку</button>
+    </div>
 
+    <div id="creator-panel" style="display:none;">
+      <div class="sec-title" style="color:#64b5f6;">Панель создателя (Выдача галочек ✔)</div>
+      <div id="admin-users-list"></div>
+    </div>
+  </div>
+</div>
 
-
-Настройки
-
-
-
-
-Выход
-
-★
-
-
-←
-#
-
-Общий чат
-Все участники PulseGram
-
-
-Меню
-📎
-
-😊
-➤
-
-
-Настройки PulseGram
-×
-Профиль
-
-
-
-
-Сохранить профиль
-Оформление
-
-Синий
-Неон
-Изумруд
-PulseGram Premium
-
-⭐ Подписка PulseGram Premium
-Эксклюзивная звезда у ника, приоритет в списке и поддержка развития проекта.
-Оформить подписку
-Панель создателя (Выдача галочек ✔)
-
-
-
-Информация
-×
-
-
-
-
-const SUPABASE_URL = "SUPABASE_URL";
-const SUPABASE_KEY = "SUPABASE_ANON_KEY";
+<div class="modal-bg" id="chat-menu-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="cm-title">Информация</h2>
+      <button class="close-x" onclick="closeModal('chat-menu-modal')">×</button>
+    </div>
+    <div id="cm-body" style="font-size:14px; color:var(--muted); line-height:1.5;"></div>
+    <div id="cm-admin-action" style="margin-top:16px;"></div>
+  </div>
+</div>
+<script>
+const SUPABASE_URL = "__SUPABASE_URL__";
+const SUPABASE_KEY = "__SUPABASE_ANON_KEY__";
 const sbClient = (SUPABASE_KEY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
 let me = JSON.parse(localStorage.getItem("pg_user") || "null");
 let linkedEmail = "";
 let avatarDataUrl = "";
@@ -276,220 +312,233 @@ let ws = null;
 let allUsers = [];
 let allMessages = [];
 let currentChat = "general";
+
 const savedTheme = localStorage.getItem("pg_theme") || "";
 if (savedTheme) document.body.className = savedTheme;
+
 function setTheme(cls) {
-const chatOpen = document.body.classList.contains("chat-open");
-document.body.className = cls + (chatOpen ? " chat-open" : "");
-localStorage.setItem("pg_theme", cls);
+  const chatOpen = document.body.classList.contains("chat-open");
+  document.body.className = cls + (chatOpen ? " chat-open" : "");
+  localStorage.setItem("pg_theme", cls);
 }
+
 async function loginWithGoogle() {
-if (!sbClient) {
-alert("Google Auth ещё не включён в настройках сервера (добавь SUPABASE_ANON_KEY в Render). Пока войди по нику и @username!");
-return;
+  if (!sbClient) {
+    alert("Google Auth ещё не включён в Render. Пока войди по нику и @username!");
+    return;
+  }
+  await sbClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
 }
-await sbClient.auth.signInWithOAuth({
-provider: "google",
-options: { redirectTo: window.location.origin }
-});
-}
+
 async function checkGoogleSession() {
-if (!sbClient) return;
-const { data } = await sbClient.auth.getSession();
-if (data && data.session && data.session.user) {
-const email = data.session.user.email;
-linkedEmail = email;
-const res = await fetch("/api/auth/google", {
-method: "POST",
-headers: {"Content-Type": "application/json"},
-body: JSON.stringify({ email })
-}).then(r => r.json());
-if (res.ok && res.registered) {
-me = res.user;
-localStorage.setItem("pg_user", JSON.stringify(me));
-startApp();
-} else {
-document.getElementById("auth-sub").textContent = "Google привязан: " + email + ". Придумай ник и @username:";
+  if (!sbClient) return;
+  const { data } = await sbClient.auth.getSession();
+  if (data && data.session && data.session.user) {
+    const email = data.session.user.email;
+    linkedEmail = email;
+    const res = await fetch("/api/auth/google", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ email })
+    }).then(r => r.json());
+    if (res.ok && res.registered) {
+      me = res.user;
+      localStorage.setItem("pg_user", JSON.stringify(me));
+      startApp();
+    } else {
+      document.getElementById("auth-sub").textContent = "Google привязан: " + email + ". Придумай ник и @username:";
+    }
+  }
 }
-}
-}
+
 function bindImageCrop(inputId, previewId, onReady) {
-document.getElementById(inputId).addEventListener("change", function(e) {
-const file = e.target.files[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = function(ev) {
-const img = new Image();
-img.onload = function() {
-const canvas = document.createElement("canvas");
-canvas.width = 160; canvas.height = 160;
-const ctx = canvas.getContext("2d");
-const m = Math.min(img.width, img.height);
-ctx.drawImage(img, (img.width - m)/2, (img.height - m)/2, m, m, 0, 0, 160, 160);
-const url = canvas.toDataURL("image/jpeg", 0.82);
-document.getElementById(previewId).innerHTML = '';
-onReady(url);
-};
-img.src = ev.target.result;
-};
-reader.readAsDataURL(file);
-});
+  document.getElementById(inputId).addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160; canvas.height = 160;
+        const ctx = canvas.getContext("2d");
+        const m = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - m)/2, (img.height - m)/2, m, m, 0, 0, 160, 160);
+        const url = canvas.toDataURL("image/jpeg", 0.82);
+        document.getElementById(previewId).innerHTML = '<img src="' + url + '">';
+        onReady(url);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
+
 bindImageCrop("ava-input", "ava-preview", function(u) { avatarDataUrl = u; });
 bindImageCrop("set-ava-input", "set-ava-preview", function(u) { setAvatarDataUrl = u; });
+
 async function registerUser() {
-const nickname = document.getElementById("reg-nick").value.trim();
-const username = document.getElementById("reg-user").value.trim().replace(/^@+/, "").toLowerCase();
-const err = document.getElementById("reg-err");
-if (!nickname) { err.textContent = "Введи никнейм"; return; }
-if (!/^[a-z0-9_]{3,20}$/.test(username)) { err.textContent = "Юзернейм: 3–20 символов (a-z, 0-9, _)"; return; }
-const res = await fetch("/api/register", {
-method: "POST",
-headers: {"Content-Type": "application/json"},
-body: JSON.stringify({
-nickname,
-username,
-avatar: avatarDataUrl,
-email: linkedEmail,
-auth_token: localStorage.getItem("pg_token_" + username) || ""
-})
-}).then(r => r.json());
-if (!res.ok) { err.textContent = res.error; return; }
-me = res.user;
-localStorage.setItem("pg_user", JSON.stringify(me));
-localStorage.setItem("pg_token_" + me.username, me.auth_token);
-startApp();
+  const nickname = document.getElementById("reg-nick").value.trim();
+  const username = document.getElementById("reg-user").value.trim().replace(/^@+/, "").toLowerCase();
+  const err = document.getElementById("reg-err");
+  if (!nickname) { err.textContent = "Введи никнейм"; return; }
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) { err.textContent = "Юзернейм: 3-20 символов (a-z, 0-9, _)"; return; }
+
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      nickname, username, avatar: avatarDataUrl, email: linkedEmail,
+      auth_token: localStorage.getItem("pg_token_" + username) || ""
+    })
+  }).then(r => r.json());
+
+  if (!res.ok) { err.textContent = res.error; return; }
+  me = res.user;
+  localStorage.setItem("pg_user", JSON.stringify(me));
+  localStorage.setItem("pg_token_" + me.username, me.auth_token);
+  startApp();
 }
+
 function logout() {
-localStorage.removeItem("pg_user");
-if (sbClient) sbClient.auth.signOut();
-location.reload();
+  localStorage.removeItem("pg_user");
+  if (sbClient) sbClient.auth.signOut();
+  location.reload();
 }
+
 function renderAvatar(el, avatar, fallbackText) {
-el.innerHTML = avatar ? '' : (fallbackText || "?").charAt(0).toUpperCase();
+  el.innerHTML = avatar ? '<img src="' + avatar + '">' : (fallbackText || "?").charAt(0).toUpperCase();
 }
+
 async function startApp() {
-document.getElementById("auth-screen").style.display = "none";
-try {
-const sync = await fetch("/api/register", {
-method: "POST",
-headers: {"Content-Type": "application/json"},
-body: JSON.stringify({
-nickname: me.nickname,
-username: me.username,
-avatar: me.avatar || "",
-bio: me.bio || "",
-email: me.email || "",
-auth_token: me.auth_token || localStorage.getItem("pg_token_" + me.username) || ""
-})
-}).then(r => r.json());
-if (sync.ok) {
-me = sync.user;
-localStorage.setItem("pg_user", JSON.stringify(me));
-localStorage.setItem("pg_token_" + me.username, me.auth_token);
+  document.getElementById("auth-screen").style.display = "none";
+  try {
+    const sync = await fetch("/api/register", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        nickname: me.nickname, username: me.username, avatar: me.avatar || "",
+        bio: me.bio || "", email: me.email || "",
+        auth_token: me.auth_token || localStorage.getItem("pg_token_" + me.username) || ""
+      })
+    }).then(r => r.json());
+    if (sync.ok) {
+      me = sync.user;
+      localStorage.setItem("pg_user", JSON.stringify(me));
+      localStorage.setItem("pg_token_" + me.username, me.auth_token);
+    }
+  } catch (e) {}
+
+  const hist = await fetch("/api/history").then(r => r.json());
+  allMessages = hist.messages || [];
+  renderMessages();
+
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host + "/ws/" + me.username);
+  ws.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+    if (data.type === "users") { allUsers = data.users; renderUsers(); }
+    else if (data.type === "message") { allMessages.push(data.message); renderMessages(); renderUsers(); }
+  };
+  ws.onclose = function() { setTimeout(startApp, 2500); };
 }
-} catch (e) {}
-const hist = await fetch("/api/history").then(r => r.json());
-allMessages = hist.messages || [];
-renderMessages();
-const proto = location.protocol === "https:" ? "wss:" : "ws:";
-ws = new WebSocket(proto + "//" + location.host + "/ws/" + me.username);
-ws.onmessage = function(e) {
-const data = JSON.parse(e.data);
-if (data.type === "users") { allUsers = data.users; renderUsers(); }
-else if (data.type === "message") { allMessages.push(data.message); renderMessages(); renderUsers(); }
-};
-ws.onclose = function() { setTimeout(startApp, 2500); };
-}
+
 function getLastMsgInfo(chatId) {
-const list = allMessages.filter(function(m) {
-if (chatId === "general") return m.chat === "general";
-return (m.sender === me.username && m.chat === chatId) || (m.sender === chatId && m.chat === me.username);
-});
-if (!list.length) return { text: "", time: "" };
-const last = list[list.length - 1];
-return { text: last.text, time: last.time };
+  const list = allMessages.filter(function(m) {
+    if (chatId === "general") return m.chat === "general";
+    return (m.sender === me.username && m.chat === chatId) || (m.sender === chatId && m.chat === me.username);
+  });
+  if (!list.length) return { text: "", time: "" };
+  const last = list[list.length - 1];
+  return { text: last.text, time: last.time };
 }
+
 function renderUsers() {
-const q = document.getElementById("search-input").value.trim().toLowerCase().replace(/^@/, "");
-const list = document.getElementById("chat-list");
-list.innerHTML = "";
-const genLast = getLastMsgInfo("general");
-const gen = document.createElement("div");
-gen.className = "chat-item" + (currentChat === "general" ? " active" : "");
-gen.innerHTML = '#Общий чат' + genLast.time + '' + (genLast.text || 'Все участники') + '';
-gen.onclick = function() { selectChat("general"); };
-list.appendChild(gen);
-allUsers.filter(function(u) { return u.username !== me.username; }).forEach(function(u) {
-if (q && !u.username.includes(q) && !u.nickname.toLowerCase().includes(q)) return;
-const last = getLastMsgInfo(u.username);
-const item = document.createElement("div");
-item.className = "chat-item" + (currentChat === u.username ? " active" : "");
-const avaHtml = u.avatar ? '' : u.nickname.charAt(0).toUpperCase();
-const badge = u.verified ? '✔' : '';
-const prem = u.premium ? '★' : '';
-const subText = last.text ? last.text : (u.online ? 'Онлайн' : '@' + u.username);
-item.innerHTML = '' + avaHtml + '' + u.nickname + ' ' + badge + prem + '' + last.time + '' + subText + '';
-item.onclick = function() { selectChat(u.username); };
-list.appendChild(item);
-});
+  const q = document.getElementById("search-input").value.trim().toLowerCase().replace(/^@/, "");
+  const list = document.getElementById("chat-list");
+  list.innerHTML = "";
+
+  const genLast = getLastMsgInfo("general");
+  const gen = document.createElement("div");
+  gen.className = "chat-item" + (currentChat === "general" ? " active" : "");
+  gen.innerHTML = '<div class="ava">#</div><div class="chat-meta"><div class="chat-row1"><div class="chat-title">Общий чат</div><div class="chat-time">' + genLast.time + '</div></div><div class="chat-sub">' + (genLast.text || 'Все участники') + '</div></div>';
+  gen.onclick = function() { selectChat("general"); };
+  list.appendChild(gen);
+
+  allUsers.filter(function(u) { return u.username !== me.username; }).forEach(function(u) {
+    if (q && !u.username.includes(q) && !u.nickname.toLowerCase().includes(q)) return;
+    const last = getLastMsgInfo(u.username);
+    const item = document.createElement("div");
+    item.className = "chat-item" + (currentChat === u.username ? " active" : "");
+    const avaHtml = u.avatar ? '<img src="' + u.avatar + '">' : u.nickname.charAt(0).toUpperCase();
+    const badge = u.verified ? '<span class="badge">✔</span>' : '';
+    const prem = u.premium ? '<span class="prem-star">★</span>' : '';
+    const subText = last.text ? last.text : (u.online ? '<span class="dot"></span>Онлайн' : '@' + u.username);
+    item.innerHTML = '<div class="ava">' + avaHtml + '</div><div class="chat-meta"><div class="chat-row1"><div class="chat-title">' + u.nickname + ' ' + badge + prem + '</div><div class="chat-time">' + last.time + '</div></div><div class="chat-sub">' + subText + '</div></div>';
+    item.onclick = function() { selectChat(u.username); };
+    list.appendChild(item);
+  });
 }
+
 function selectChat(chatId) {
-currentChat = chatId;
-document.body.classList.add("chat-open");
-const hAva = document.getElementById("header-ava");
-const hTitle = document.getElementById("header-title");
-const hSub = document.getElementById("header-sub");
-if (chatId === "general") {
-hAva.innerHTML = "#";
-hTitle.textContent = "Общий чат";
-hSub.textContent = "Все участники PulseGram";
-} else {
-const u = allUsers.find(function(x) { return x.username === chatId; }) || { nickname: chatId, username: chatId };
-renderAvatar(hAva, u.avatar, u.nickname);
-const badge = u.verified ? ' ✔' : '';
-const prem = u.premium ? ' ★' : '';
-hTitle.innerHTML = u.nickname + badge + prem;
-hSub.innerHTML = u.online ? 'Онлайн' : '@' + u.username;
+  currentChat = chatId;
+  document.body.classList.add("chat-open");
+  const hAva = document.getElementById("header-ava");
+  const hTitle = document.getElementById("header-title");
+  const hSub = document.getElementById("header-sub");
+  if (chatId === "general") {
+    hAva.innerHTML = "#";
+    hTitle.textContent = "Общий чат";
+    hSub.textContent = "Все участники PulseGram";
+  } else {
+    const u = allUsers.find(function(x) { return x.username === chatId; }) || { nickname: chatId, username: chatId };
+    renderAvatar(hAva, u.avatar, u.nickname);
+    const badge = u.verified ? ' <span class="badge">✔</span>' : '';
+    const prem = u.premium ? ' <span class="prem-star">★</span>' : '';
+    hTitle.innerHTML = u.nickname + badge + prem;
+    hSub.innerHTML = u.online ? '<span class="dot"></span>Онлайн' : '@' + u.username;
+  }
+  renderUsers();
+  renderMessages();
 }
-renderUsers();
-renderMessages();
-}
+
 function closeMobileChat() { document.body.classList.remove("chat-open"); }
+
 function renderMessages() {
-const box = document.getElementById("messages");
-box.innerHTML = "";
-const filtered = allMessages.filter(function(m) {
-if (currentChat === "general") return m.chat === "general";
-return (m.sender === me.username && m.chat === currentChat) || (m.sender === currentChat && m.chat === me.username);
-});
-filtered.forEach(function(m) {
-const isOut = m.sender === me.username;
-const div = document.createElement("div");
-div.className = "msg " + (isOut ? "out" : "in");
-const badge = m.verified ? '✔' : '';
-const senderHtml = (!isOut && currentChat === "general") ? '' + m.nickname + ' ' + badge + '' : '';
-div.innerHTML = senderHtml + '' + m.time + '';
-div.querySelector(".msg-text").textContent = m.text;
-box.appendChild(div);
-});
-box.scrollTop = box.scrollHeight;
+  const box = document.getElementById("messages");
+  box.innerHTML = "";
+  const filtered = allMessages.filter(function(m) {
+    if (currentChat === "general") return m.chat === "general";
+    return (m.sender === me.username && m.chat === currentChat) || (m.sender === currentChat && m.chat === me.username);
+  });
+  filtered.forEach(function(m) {
+    const isOut = m.sender === me.username;
+    const div = document.createElement("div");
+    div.className = "msg " + (isOut ? "out" : "in");
+    const badge = m.verified ? '<span class="badge">✔</span>' : '';
+    const senderHtml = (!isOut && currentChat === "general") ? '<div class="msg-sender">' + m.nickname + ' ' + badge + '</div>' : '';
+    div.innerHTML = senderHtml + '<div class="msg-text"></div><div class="msg-time">' + m.time + '</div>';
+    div.querySelector(".msg-text").textContent = m.text;
+    box.appendChild(div);
+  });
+  box.scrollTop = box.scrollHeight;
 }
+
 function sendMessage() {
-const inp = document.getElementById("msg-input");
-const text = inp.value.trim();
-if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
-ws.send(JSON.stringify({ chat: currentChat, text: text }));
-inp.value = "";
+  const inp = document.getElementById("msg-input");
+  const text = inp.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ chat: currentChat, text: text }));
+  inp.value = "";
 }
+
 function addSmile() {
-const inp = document.getElementById("msg-input");
-inp.value += "🔥";
-inp.focus();
+  const inp = document.getElementById("msg-input");
+  inp.value += "🔥";
+  inp.focus();
 }
-function openSettings(tab) {
-setAvatarDataUrl = "";
-renderAvatar(document.getElementById("set-ava-preview"), me.avatar, me.nickname);
+
+function openSettings() {
+  setAvatarDataUrl = "";
+  renderAvatar(document.getElementById("set-ava-preview"), me.avatar, me.nickname);
 document.getElementById("set-nick").value = me.nickname || "";
 document.getElementById("set-user").value = me.username || "";
 document.getElementById("set-bio").value = me.bio || "";
@@ -531,15 +580,11 @@ const res = await fetch("/api/admin/verify", {
 method: "POST",
 headers: {"Content-Type": "application/json"},
 body: JSON.stringify({
-admin_username: me.username,
-admin_token: me.auth_token,
-target_username: targetUsername,
-verified: newState
+admin_username: me.username, admin_token: me.auth_token,
+target_username: targetUsername, verified: newState
 })
 }).then(r => r.json());
-if (res.ok) {
-setTimeout(renderAdminUsers, 300);
-}
+if (res.ok) setTimeout(renderAdminUsers, 300);
 }
 async function saveSettings() {
 const nickname = document.getElementById("set-nick").value.trim();
@@ -547,17 +592,13 @@ const username = document.getElementById("set-user").value.trim().replace(/^@+/,
 const bio = document.getElementById("set-bio").value.trim();
 const err = document.getElementById("set-err");
 if (!nickname) { err.textContent = "Введите имя"; return; }
-if (!/^[a-z0-9_]{3,20}$/.test(username)) { err.textContent = "Юзернейм: 3–20 символов (a-z, 0-9, _)"; return; }
+if (!/^[a-z0-9_]{3,20}$/.test(username)) { err.textContent = "Юзернейм: 3-20 символов (a-z, 0-9, _)"; return; }
 const res = await fetch("/api/register", {
 method: "POST",
 headers: {"Content-Type": "application/json"},
 body: JSON.stringify({
-nickname,
-username,
-bio,
-avatar: setAvatarDataUrl,
-email: me.email || "",
-auth_token: me.auth_token || ""
+nickname, username, bio, avatar: setAvatarDataUrl,
+email: me.email || "", auth_token: me.auth_token || ""
 })
 }).then(r => r.json());
 if (!res.ok) { err.textContent = res.error; return; }
@@ -594,10 +635,6 @@ act.appendChild(btn);
 document.getElementById("chat-menu-modal").style.display = "flex";
 }
 function closeModal(id) { document.getElementById(id).style.display = "none"; }
-if (me) {
-startApp();
-} else {
-checkGoogleSession();
-}
+if (me) { startApp(); } else { checkGoogleSession(); }
 
 

@@ -55,7 +55,6 @@ def init_db():
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_token TEXT DEFAULT '';")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium BOOLEAN DEFAULT FALSE;")
-
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
                     id SERIAL PRIMARY KEY,
@@ -97,7 +96,6 @@ def get_user_by_email(email: str):
             cur.execute("SELECT * FROM users WHERE email = %s;", (email,))
             row = cur.fetchone()
             return dict(row) if row else None
-
 def save_message(msg: dict):
     if not DB_PASS:
         return
@@ -216,10 +214,9 @@ async def register(payload: dict):
     client_token = str(payload.get("auth_token", "")).strip()
 
     if not nickname or not re.fullmatch(r"[a-z0-9_]{3,20}", username):
-        return {"ok": False, "error": "Юзернейм: 3–20 символов (a-z, 0-9, _)"}
+        return {"ok": False, "error": "Юзернейм: 3-20 символов (a-z, 0-9, _)"}
 
     existing = get_user(username)
-
     if existing:
         saved_token = existing.get("auth_token", "")
         saved_email = existing.get("email", "")
@@ -252,73 +249,82 @@ async def register(payload: dict):
                     VALUES (%s, %s, '', %s, %s, %s, %s, %s)
                     ON CONFLICT (username) DO UPDATE SET
                         nickname = EXCLUDED.nickname,
-bio = EXCLUDED.bio,
-email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
-auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
-is_verified = EXCLUDED.is_verified;
-""", (username, nickname, bio, final_email, token, is_ver, is_prem))
-conn.commit()
-user_db = get_user(username)
-user_out = {
-"username": user_db["username"],
-"nickname": user_db["nickname"],
-"avatar": user_db.get("avatar", ""),
-"bio": user_db.get("bio", ""),
-"email": user_db.get("email", ""),
-"auth_token": user_db["auth_token"],
-"verified": bool(user_db.get("is_verified")) or (username in CREATOR_USERNAMES),
-"premium": bool(user_db.get("is_premium")),
-}
-await manager.broadcast_users()
-return {"ok": True, "user": user_out}
+                        bio = EXCLUDED.bio,
+                        email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+                        auth_token = COALESCE(NULLIF(users.auth_token, ''), EXCLUDED.auth_token),
+                        is_verified = EXCLUDED.is_verified;
+                """, (username, nickname, bio, final_email, token, is_ver, is_prem))
+        conn.commit()
+
+    user_db = get_user(username)
+    user_out = {
+        "username": user_db["username"],
+        "nickname": user_db["nickname"],
+        "avatar": user_db.get("avatar", ""),
+        "bio": user_db.get("bio", ""),
+        "email": user_db.get("email", ""),
+        "auth_token": user_db["auth_token"],
+        "verified": bool(user_db.get("is_verified")) or (username in CREATOR_USERNAMES),
+        "premium": bool(user_db.get("is_premium")),
+    }
+    await manager.broadcast_users()
+    return {"ok": True, "user": user_out}
+
 @app.post("/api/admin/verify")
 async def admin_verify(payload: dict):
-admin_user = str(payload.get("admin_username", "")).strip().lower()
-admin_token = str(payload.get("admin_token", "")).strip()
-target_user = str(payload.get("target_username", "")).strip().lower()
-state = bool(payload.get("verified", True))
-admin_db = get_user(admin_user)
-if admin_user not in CREATOR_USERNAMES or not admin_db or admin_db.get("auth_token") != admin_token:
-return {"ok": False, "error": "Доступ запрещён: галочки выдаёт только создатель"}
-if target_user in CREATOR_USERNAMES:
-state = True
-with get_conn() as conn:
-with conn.cursor() as cur:
-cur.execute("UPDATE users SET is_verified = %s WHERE username = %s;", (state, target_user))
-conn.commit()
-await manager.broadcast_users()
-return {"ok": True}
+    admin_user = str(payload.get("admin_username", "")).strip().lower()
+    admin_token = str(payload.get("admin_token", "")).strip()
+    target_user = str(payload.get("target_username", "")).strip().lower()
+    state = bool(payload.get("verified", True))
+
+    admin_db = get_user(admin_user)
+    if admin_user not in CREATOR_USERNAMES or not admin_db or admin_db.get("auth_token") != admin_token:
+        return {"ok": False, "error": "Доступ запрещён"}
+
+    if target_user in CREATOR_USERNAMES:
+        state = True
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET is_verified = %s WHERE username = %s;", (state, target_user))
+        conn.commit()
+
+    await manager.broadcast_users()
+    return {"ok": True}
+
 @app.get("/api/history")
 async def history():
-return {"messages": get_recent_messages(300)}
+    return {"messages": get_recent_messages(300)}
+
 @app.websocket("/ws/{username}")
 async def websocket_endpoint(ws: WebSocket, username: str):
-user = get_user(username)
-if not user:
-await ws.close()
-return
-await manager.connect(username, ws)
-try:
-while True:
-data = json.loads(await ws.receive_text())
-text = str(data.get("text", "")).strip()
-chat = str(data.get("chat", "general")).strip()
-if not text:
-continue
-user = get_user(username) or user
-is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
-msg = {
-"sender": username,
-"nickname": user["nickname"],
-"verified": is_ver,
-"chat": chat,
-"text": text,
-"time": datetime.now().strftime("%H:%M"),
-}
-await manager.send_message(msg)
-except WebSocketDisconnect:
-manager.disconnect(username, ws)
-await manager.broadcast_users()
-if name == "main":
-port = int(os.environ.get("PORT", 8000))
-uvicorn.run(app, host="0.0.0.0", port=port)
+    user = get_user(username)
+    if not user:
+        await ws.close()
+        return
+    await manager.connect(username, ws)
+    try:
+        while True:
+            data = json.loads(await ws.receive_text())
+            text = str(data.get("text", "")).strip()
+            chat = str(data.get("chat", "general")).strip()
+            if not text:
+                continue
+            user = get_user(username) or user
+            is_ver = bool(user.get("is_verified")) or (username in CREATOR_USERNAMES)
+            msg = {
+                "sender": username,
+                "nickname": user["nickname"],
+                "verified": is_ver,
+                "chat": chat,
+                "text": text,
+                "time": datetime.now().strftime("%H:%M"),
+            }
+            await manager.send_message(msg)
+    except WebSocketDisconnect:
+        manager.disconnect(username, ws)
+        await manager.broadcast_users()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
