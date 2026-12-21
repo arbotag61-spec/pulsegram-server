@@ -538,7 +538,7 @@ alert("Открой меню браузера (⋮ в Chrome на Android или
 }
 const SUPABASE_URL = "SUPABASE_URL";
 const SUPABASE_KEY = "SUPABASE_ANON_KEY";
-const sbClient = (SUPABASE_KEY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let sbClient = null; try { if (SUPABASE_URL.indexOf('http') === 0 && SUPABASE_KEY && window.supabase) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e) {}
 const STICKERS = ["🔥", "🚀", "👑", "💎", "❤️", "😎", "🥳", "🤯", "🤝", "⚡", "🎯", "🏆", "👻", "🐱", "🐶", "🍕", "🎮", "💻", "🌟", "💯"];
 const EMOJIS = ["😀", "😂", "🥹", "😍", "🤩", "🤔", "🫡", "😴", "😭", "😡", "👍", "👎", "👏", "🙏", "💪", "✨", "🎉", "💔", "👀", "☀️"];
 let me = JSON.parse(localStorage.getItem("pg_user") || "null");
